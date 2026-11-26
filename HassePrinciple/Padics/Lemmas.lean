@@ -160,11 +160,31 @@ lemma exists_nontrivial_units_zero {v : ℤ_[p]ˣ} {x y z : ℚ_[p]}
     (isUnit_iff.mp hy'_unit), inv_mul (isUnit_iff.mp hy'_unit)⟩, x',
     hnewsol⟩
 
+-- maybe wont need this actually
+lemma mult_ppow_neg_min_val_is_int {y : ℚ_[p]} {m : ℤ} (hxmin : m ≤ y.valuation) :
+    ‖y * p ^ (-m)‖ ≤ 1 := by
+  by_cases (y = 0)
+  · expose_names
+    rw [h]
+    simp
+  · expose_names
+    rw [← ne_eq] at h
+    simp only [zpow_neg, norm_mul, norm_eq_zpow_neg_valuation h, norm_inv, norm_p_zpow, inv_inv]
+    rw [← zpow_neg, ← zpow_add₀]
+    · have hpowneg : -y.valuation + m ≤ 0 := by
+        simp only [neg_add_le_iff_le_add, add_zero]
+        exact hxmin
+      have hp : (1 : ℝ) ≤ ↑p := by
+        refine Nat.one_le_cast_iff_ne_zero.mpr ?_
+        apply NeZero.out
+      apply zpow_le_one_of_nonpos₀ hp hpowneg
+    · apply NeZero.out
+
 lemma common_root_tfae {σ ι : Type*} {f : ι → MvPolynomial σ ℤ_[p]}
     (hf : ∀ i, (f i).IsHomogeneous (f i).totalDegree) (hsigma : Finite σ) :
     List.TFAE [∃ (z : σ → ℚ_[p]), (∃ s, z s ≠ 0) ∧ (∀ i : ι, (f i).aeval z = 0),
       ∃ (z : σ → ℤ_[p]), z.IsPrimitive ∧ ∀ i : ι, (f i).aeval z = 0,
-      ∀ {n : ℕ} (hn : 1 ≤ n),  ∃ (z : σ → ZMod (p ^ n)), z.IsPrimitive ∧
+      ∀ {n : ℕ} (hn : 1 ≤ n), ∃ (z : σ → ZMod (p ^ n)), z.IsPrimitive ∧
         ∀ i : ι, ((f i).map (PadicInt.toZModPow n)).aeval z = 0] := by
   tfae_have 2 → 1 := by
     intro h
@@ -185,27 +205,77 @@ lemma common_root_tfae {σ ι : Type*} {f : ι → MvPolynomial σ ℤ_[p]}
   tfae_have 1 → 2 := by
     intro h
     obtain ⟨z, hz1, hz2⟩ := h
-    have h1 : {(z s).valuation | s : σ}.Finite := by
-      exact Set.toFinite {x | ∃ s, (z s).valuation = x}
+    have h1 : {‖(z s)‖ | s : σ}.Finite := by
+      exact Set.toFinite {x | ∃ s, ‖(z s)‖ = x}
     have hnonempty : Nonempty σ := by
       exact Exists.nonempty hz1
-    have h2 : {(z s).valuation | s : σ}.Nonempty := by
-      obtain ⟨s',hzs⟩ := hz1
+    have h2 : {‖(z s)‖ | s : σ}.Nonempty := by
       simp only[Set.nonempty_def]
-      use (z s').valuation
+      obtain ⟨s',hzs⟩ := hz1
+      use ‖(z s')‖
       refine Set.mem_ofPred.mpr ?_
       use s'
-    have hmin := Set.Finite.exists_minimal h1 h2
-    obtain ⟨m, hm⟩ := hmin
-    let m := sInf {(z s).valuation | s : σ}
+    let m := sSup {‖(z s)‖ | s : σ}
+    have hsupin : m ∈ {‖z s‖ | s : σ} := by
+      exact Set.Nonempty.csSup_mem h2 h1
+    have hm_ge {s : σ} : ‖(z s)‖ ≤ m := by
+      apply le_csSup
+      · exact Set.Finite.bddAbove h1
+      · refine Set.mem_ofPred.mpr ?_
+        exact exists_apply_eq_apply (fun a ↦ ‖z a‖) s
+    have hm_ne_ze : m ≠ 0 := by
+      by_contra
+      have hzs_ze : ∀ (s : σ), (z s) = 0 := by
+        intro s
+        have hzs_norm_ze : ‖z s‖ = 0 := by
+          have hzs_norm_nonneg : 0 ≤ ‖z s‖ := by
+            exact norm_nonneg (z s)
+          have hzs_norm_nonpos : ‖z s‖ ≤ 0 := by
+            exact le_of_le_of_eq hm_ge this
+          grind
+        exact norm_eq_zero.mp hzs_norm_ze
+      have h_triv : ¬(∃ s, z s ≠ 0) := by
+        simp only [ne_eq, not_exists, not_not]
+        exact hzs_ze
+      contradiction
+
+    sorry
+  sorry
+#exit
+    let m := sInf {(z s).valuation | (s : σ) (h : z s ≠ 0)}
+    have h3 : {(z s).valuation | (s : σ) (h : z s ≠ 0)}.Finite := by
+      sorry
+    have h4 : {(z s).valuation | (s : σ) (h : z s ≠ 0)}.Nonempty := by
+      sorry
     have hzs_powp_int {s : σ} : ‖(z s) * p ^ (-m)‖ ≤ 1 := by
       have hzs : m ≤ (z s).valuation := by
+        apply csInf_le
+        · exact Set.Finite.bddBelow h3
+        · refine Set.mem_ofPred.mpr ?_
 
-        sorry
+          obtain ⟨s',hzs⟩ := hz1
+          use s'
+          simp only [ne_eq, exists_prop]
+          constructor
+          · simp only [ne_eq] at hzs
+            exact hzs
+          ·
+            sorry
       apply mult_ppow_neg_min_val_is_int (hzs)
     let z' : σ → ℤ_[p] := fun s ↦ ⟨(z s) * p ^ (- m), hzs_powp_int⟩
     use z'
-    sorry
+    constructor
+    · have hinfin : m ∈ {(z s).valuation | (s : σ) (h : z s ≠ 0)} := by
+        exact Set.Nonempty.csInf_mem h4 h3
+      simp only [Set.mem_ofPred_eq] at hinfin
+      obtain ⟨s1, hs1⟩ := hinfin
+      have hs1_unit : ‖(z s1) * p ^ (-m)‖ = 1 := by
+
+        apply norm_mul_pow_neg_valuation_eq_one
+
+        sorry
+      sorry
+    · sorry
   sorry
 
 
